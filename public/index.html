@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel Gestão — Estoque & Pessoas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #060912;
+            --bg-secondary: #0d1424;
+            --gold: #facc15;
+            --emerald: #10b981;
+            --blue: #3b82f6;
+            --purple: #a855f7;
+            --rose: #f43f5e;
+            --border: rgba(255,255,255,0.06);
+        }
+        * { font-family: 'Inter', sans-serif; }
+        body {
+            background: var(--bg-primary);
+            color: #e2e8f0;
+            min-height: 100vh;
+            background-image:
+                radial-gradient(at 15% 0%, rgba(250,204,21,0.07) 0, transparent 50%),
+                radial-gradient(at 85% 100%, rgba(16,185,129,0.05) 0, transparent 50%);
+        }
+        .glass { background: rgba(13,20,36,0.65); backdrop-filter: blur(20px); border: 1px solid var(--border); }
+        .glass-strong { background: rgba(19,28,51,0.85); backdrop-filter: blur(24px); border: 1px solid var(--border); }
+        .gold-grad { background: linear-gradient(135deg, #facc15, #f59e0b); }
+        .emerald-grad { background: linear-gradient(135deg, #34d399, #10b981); }
+        .blue-grad { background: linear-gradient(135deg, #60a5fa, #3b82f6); }
+        .purple-grad { background: linear-gradient(135deg, #c084fc, #a855f7); }
+        .rose-grad { background: linear-gradient(135deg, #fb7185, #f43f5e); }
+        .slate-grad { background: linear-gradient(135deg, #64748b, #475569); }
+        .glow-gold { box-shadow: 0 0 40px rgba(250,204,21,0.12); }
+        .glow-emerald { box-shadow: 0 0 40px rgba(16,185,129,0.15); }
+        .nav-item { transition: all 0.2s; position: relative; }
+        .nav-item.active { background: rgba(250,204,21,0.08); color: #facc15 !important; }
+        .nav-item.active::before { content: ''; position: absolute; left: 0; top: 22%; bottom: 22%; width: 3px; background: #facc15; border-radius: 0 4px 4px 0; }
+        .input-modern { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.06); transition: 0.2s; }
+        .input-modern:focus { border-color: rgba(250,204,21,0.35); outline: none; box-shadow: 0 0 0 3px rgba(250,204,21,0.08); }
+        .btn-modern { transition: all 0.18s; }
+        .btn-modern:hover { transform: translateY(-1px); }
+        .btn-modern:active { transform: scale(0.98); }
+        .fade-in { animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        .toast { animation: toastIn 0.35s ease forwards; }
+        @keyframes toastIn { from { opacity: 0; transform: translateX(100%); } to { opacity: 1; transform: translateX(0); } }
+        .toast-out { animation: toastOut 0.3s ease forwards; }
+        @keyframes toastOut { to { opacity: 0; transform: translateX(100%); } }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .ring-glow { box-shadow: 0 0 0 1px rgba(255,255,255,0.04), 0 8px 24px rgba(0,0,0,0.35); }
+        .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; }
+        .pulse-dot { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+        .sidebar-mobile { transition: transform 0.3s; }
+        @media (max-width: 768px) {
+            .sidebar-mobile { transform: translateX(-100%); }
+            .sidebar-mobile.open { transform: translateX(0); }
+        }
+        details summary { list-style: none; cursor: pointer; }
+        details summary::-webkit-details-marker { display: none; }
+        details[open] .chevron { transform: rotate(180deg); }
+        .chevron { transition: transform 0.3s; }
+        .stock-low { border-color: rgba(244,63,94,0.4) !important; }
+        .sync-badge.syncing { color: #60a5fa; }
+        .sync-badge.synced { color: #34d399; }
+        .sync-badge.error { color: #fb7185; }
+    </style>
+</head>
+<body>
+
+<div id="loading" class="fixed inset-0 z-[200] flex items-center justify-center bg-[#060912]">
+    <div class="text-center">
+        <div class="w-14 h-14 gold-grad rounded-2xl flex items-center justify-center text-black text-2xl mx-auto mb-4 animate-pulse"><i class="fas fa-database"></i></div>
+        <p class="text-gray-400 text-sm">Carregando dados...</p>
+    </div>
+</div>
+
+<div class="flex min-h-screen">
+    <aside id="sidebar" class="sidebar-mobile fixed md:sticky top-0 left-0 z-40 flex flex-col w-72 glass border-r border-white/5 h-screen">
+        <div class="p-6 border-b border-white/5">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 gold-grad rounded-xl flex items-center justify-center text-black text-lg shadow-lg"><i class="fas fa-boxes-stacked"></i></div>
+                <div>
+                    <h1 id="panel-name" class="font-black text-white text-base leading-tight">Painel Gestão</h1>
+                    <p class="text-[10px] text-yellow-500/70 font-bold tracking-widest">COMPARTILHADO</p>
+                </div>
+            </div>
+        </div>
+
+        <nav class="flex-1 p-4 space-y-1 overflow-y-auto">
+            <p class="text-[9px] font-black text-gray-600 tracking-[0.3em] px-4 mb-2">MENU</p>
+            <button onclick="navigate('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-400 hover:text-white">
+                <i class="fas fa-chart-pie w-5"></i> Dashboard
+            </button>
+            <button onclick="navigate('stock')" id="nav-stock" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-400 hover:text-white">
+                <i class="fas fa-gift w-5"></i> Estoque
+                <span id="badge-stock" class="ml-auto badge bg-yellow-500/10 text-yellow-500">0</span>
+            </button>
+            <button onclick="navigate('people')" id="nav-people" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-400 hover:text-white">
+                <i class="fas fa-users w-5"></i> Pessoas
+                <span id="badge-people" class="ml-auto badge bg-purple-500/10 text-purple-400">0</span>
+            </button>
+            <button onclick="navigate('debts')" id="nav-debts" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-400 hover:text-white">
+                <i class="fas fa-file-invoice-dollar w-5"></i> Dívidas
+                <span id="badge-debts" class="ml-auto badge bg-emerald-500/10 text-emerald-400">0</span>
+            </button>
+            <button onclick="navigate('history')" id="nav-history" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-400 hover:text-white">
+                <i class="fas fa-clock-rotate-left w-5"></i> Histórico
+            </button>
+            <button onclick="navigate('settings')" id="nav-settings" class="nav-item w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-400 hover:text-white">
+                <i class="fas fa-sliders w-5"></i> Configurações
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-white/5">
+            <div class="glass-strong rounded-xl p-3">
+                <div class="flex items-center gap-2 mb-1">
+                    <span class="w-2 h-2 bg-emerald-500 rounded-full pulse-dot"></span>
+                    <p class="text-xs font-bold text-emerald-400">Online — dados compartilhados</p>
+                </div>
+                <p id="sync-status" class="text-[10px] text-gray-500 sync-badge synced">Sincronizado</p>
+            </div>
+        </div>
+    </aside>
+
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="hidden fixed inset-0 bg-black/60 z-30 md:hidden"></div>
+
+    <main class="flex-1 max-w-full overflow-x-hidden">
+        <header class="glass border-b border-white/5 sticky top-0 z-20">
+            <div class="flex items-center justify-between p-4 md:p-5 gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button onclick="toggleSidebar()" class="md:hidden text-gray-400 hover:text-white"><i class="fas fa-bars text-xl"></i></button>
+                    <div class="min-w-0">
+                        <h2 id="page-title" class="text-xl font-black text-white truncate">Dashboard</h2>
+                        <p id="page-subtitle" class="text-xs text-gray-500 truncate">Visão geral</p>
+                    </div>
+                </div>
+                <button onclick="contextAdd()" id="btn-add" class="gold-grad text-black font-bold px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 btn-modern">
+                    <i class="fas fa-plus"></i><span class="hidden sm:inline">Adicionar</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="p-4 md:p-8">
+            <!-- Dashboard -->
+            <div id="page-dashboard" class="page fade-in">
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
+                    <div class="glass rounded-2xl p-5 border-t-2 border-yellow-500 ring-glow">
+                        <div class="w-9 h-9 gold-grad rounded-lg flex items-center justify-center text-black mb-3"><i class="fas fa-gift"></i></div>
+                        <p class="text-[10px] font-black text-gray-500 tracking-widest mb-1">ITENS EM ESTOQUE</p>
+                        <h3 id="stat-stock-items" class="text-2xl font-black">0</h3>
+                    </div>
+                    <div class="glass rounded-2xl p-5 border-t-2 border-blue-500 ring-glow">
+                        <div class="w-9 h-9 blue-grad rounded-lg flex items-center justify-center text-white mb-3"><i class="fas fa-cubes"></i></div>
+                        <p class="text-[10px] font-black text-gray-500 tracking-widest mb-1">UNIDADES TOTAIS</p>
+                        <h3 id="stat-stock-qty" class="text-2xl font-black">0</h3>
+                    </div>
+                    <div class="glass rounded-2xl p-5 border-t-2 border-purple-500 ring-glow">
+                        <div class="w-9 h-9 purple-grad rounded-lg flex items-center justify-center text-white mb-3"><i class="fas fa-users"></i></div>
+                        <p class="text-[10px] font-black text-gray-500 tracking-widest mb-1">PESSOAS</p>
+                        <h3 id="stat-people" class="text-2xl font-black">0</h3>
+                    </div>
+                    <div class="glass rounded-2xl p-5 border-t-2 border-emerald-500 ring-glow">
+                        <div class="w-9 h-9 emerald-grad rounded-lg flex items-center justify-center text-white mb-3"><i class="fas fa-coins"></i></div>
+                        <p class="text-[10px] font-black text-gray-500 tracking-widest mb-1">DÍVIDAS ABERTAS</p>
+                        <h3 id="stat-debts" class="text-xl font-black text-emerald-400">R$ 0</h3>
+                    </div>
+                </div>
+
+                <div class="grid lg:grid-cols-3 gap-4">
+                    <div class="lg:col-span-2 glass rounded-2xl p-5 md:p-6">
+                        <h3 class="font-black text-white mb-4">Atividade Recente</h3>
+                        <div id="activity-feed" class="space-y-2 max-h-80 overflow-y-auto"></div>
+                    </div>
+                    <div class="glass rounded-2xl p-5 md:p-6">
+                        <h3 class="font-black text-white mb-4">Estoque Baixo</h3>
+                        <div id="low-stock" class="space-y-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Estoque -->
+            <div id="page-stock" class="page hidden">
+                <div class="flex flex-col md:flex-row gap-3 mb-5">
+                    <div class="flex items-center gap-2 glass-strong px-4 py-2 rounded-xl flex-1">
+                        <i class="fas fa-search text-gray-500 text-sm"></i>
+                        <input id="stock-search" oninput="renderStock()" type="text" placeholder="Buscar item..." class="bg-transparent border-0 outline-none text-sm w-full text-white placeholder-gray-600">
+                    </div>
+                    <button onclick="openStockModal()" class="gold-grad text-black font-bold px-5 py-2.5 rounded-xl btn-modern flex items-center justify-center gap-2">
+                        <i class="fas fa-plus"></i> Novo Item
+                    </button>
+                </div>
+                <div id="stock-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- Pessoas -->
+            <div id="page-people" class="page hidden">
+                <div class="flex flex-col md:flex-row gap-3 mb-5">
+                    <div class="flex items-center gap-2 glass-strong px-4 py-2 rounded-xl flex-1">
+                        <i class="fas fa-search text-gray-500 text-sm"></i>
+                        <input id="people-search" oninput="renderPeople()" type="text" placeholder="Buscar pessoa..." class="bg-transparent border-0 outline-none text-sm w-full text-white placeholder-gray-600">
+                    </div>
+                    <button onclick="openPersonModal()" class="purple-grad text-white font-bold px-5 py-2.5 rounded-xl btn-modern flex items-center justify-center gap-2">
+                        <i class="fas fa-user-plus"></i> Nova Pessoa
+                    </button>
+                </div>
+                <div id="people-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- Dívidas -->
+            <div id="page-debts" class="page hidden">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+                    <div class="glass rounded-xl p-4 border-l-4 border-emerald-500">
+                        <p class="text-[10px] font-black text-gray-500 tracking-widest">EM ABERTO</p>
+                        <h3 id="debt-total" class="text-2xl font-black text-emerald-400">R$ 0</h3>
+                    </div>
+                    <div class="glass rounded-xl p-4 border-l-4 border-yellow-500">
+                        <p class="text-[10px] font-black text-gray-500 tracking-widest">RECEBIDO</p>
+                        <h3 id="debt-paid" class="text-2xl font-black text-yellow-400">R$ 0</h3>
+                    </div>
+                    <div class="glass rounded-xl p-4 border-l-4 border-purple-500">
+                        <p class="text-[10px] font-black text-gray-500 tracking-widest">DEVEDORES</p>
+                        <h3 id="debt-count" class="text-2xl font-black text-purple-400">0</h3>
+                    </div>
+                </div>
+                <div class="flex justify-end mb-5">
+                    <button onclick="openDebtModal()" class="emerald-grad text-white font-bold px-5 py-2.5 rounded-xl btn-modern flex items-center gap-2">
+                        <i class="fas fa-plus"></i> Nova Dívida
+                    </button>
+                </div>
+                <div id="debts-list" class="space-y-4"></div>
+            </div>
+
+            <!-- Histórico -->
+            <div id="page-history" class="page hidden">
+                <div id="history-list" class="glass rounded-2xl overflow-hidden ring-glow"></div>
+            </div>
+
+            <!-- Configurações -->
+            <div id="page-settings" class="page hidden">
+                <div class="grid lg:grid-cols-2 gap-4">
+                    <div class="glass rounded-2xl p-5 md:p-6">
+                        <h3 class="font-black text-white mb-4">Painel</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="text-[10px] font-black text-gray-500 uppercase tracking-widest">Nome do painel</label>
+                                <input type="text" id="setting-name" class="input-modern w-full rounded-xl p-3 text-white mt-1">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black text-gray-500 uppercase tracking-widest">DDD padrão (WhatsApp)</label>
+                                <input type="text" id="setting-ddd" maxlength="2" class="input-modern w-16 text-center rounded-xl p-3 text-white mt-1">
+                            </div>
+                            <button onclick="saveSettings()" class="w-full gold-grad text-black font-bold py-3 rounded-xl btn-modern">Salvar configurações</button>
+                        </div>
+                    </div>
+                    <div class="glass rounded-2xl p-5 md:p-6">
+                        <h3 class="font-black text-white mb-4">Backup</h3>
+                        <div class="space-y-3">
+                            <button onclick="exportBackup()" class="w-full glass-strong p-4 rounded-xl flex items-center gap-3 hover:border-yellow-500/30 border border-transparent text-left">
+                                <div class="w-10 h-10 gold-grad rounded-lg flex items-center justify-center text-black"><i class="fas fa-download"></i></div>
+                                <div><p class="font-bold text-sm">Exportar JSON</p><p class="text-xs text-gray-500">Baixar backup completo</p></div>
+                            </button>
+                            <label class="w-full glass-strong p-4 rounded-xl flex items-center gap-3 hover:border-emerald-500/30 border border-transparent cursor-pointer">
+                                <div class="w-10 h-10 emerald-grad rounded-lg flex items-center justify-center text-white"><i class="fas fa-upload"></i></div>
+                                <div><p class="font-bold text-sm">Importar JSON</p><p class="text-xs text-gray-500">Restaurar backup</p></div>
+                                <input type="file" accept=".json" onchange="importBackup(event)" class="hidden">
+                            </label>
+                            <button onclick="confirmReset()" class="w-full glass-strong p-4 rounded-xl flex items-center gap-3 hover:border-rose-500/30 border border-transparent text-left">
+                                <div class="w-10 h-10 rose-grad rounded-lg flex items-center justify-center text-white"><i class="fas fa-trash"></i></div>
+                                <div><p class="font-bold text-sm text-rose-400">Resetar tudo</p><p class="text-xs text-gray-500">Apaga todos os dados</p></div>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass rounded-2xl p-5 mt-4">
+                    <h3 class="font-black text-white mb-2">Como funciona</h3>
+                    <p class="text-sm text-gray-400 leading-relaxed">Todos os dados ficam salvos no servidor em um arquivo JSON. Qualquer pessoa com o link pode ver e editar — quando alguém usa 1 unidade do estoque, todos veem a atualização em segundos.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Modal: Estoque -->
+<div id="modal-stock" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
+    <div class="glass-strong p-6 rounded-2xl w-full max-w-md border border-yellow-500/20">
+        <h3 id="modal-stock-title" class="text-xl font-black text-white mb-4">Novo Item</h3>
+        <div class="space-y-3">
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">Nome</label>
+                <input id="stock-name" class="input-modern w-full rounded-xl p-3 text-white mt-1" placeholder="Ex: Gift Card Steam R$50"></div>
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="text-[10px] font-black text-gray-500 uppercase">Quantidade</label>
+                    <input type="number" id="stock-qty" min="0" class="input-modern w-full rounded-xl p-3 text-white mt-1" placeholder="10"></div>
+                <div><label class="text-[10px] font-black text-gray-500 uppercase">Alerta mínimo</label>
+                    <input type="number" id="stock-min" min="0" class="input-modern w-full rounded-xl p-3 text-white mt-1" placeholder="2"></div>
+            </div>
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">Categoria</label>
+                <input id="stock-category" class="input-modern w-full rounded-xl p-3 text-white mt-1" placeholder="Steam, Xbox, PSN..."></div>
+        </div>
+        <div class="flex gap-3 mt-6">
+            <button onclick="closeModal('modal-stock')" class="flex-1 bg-white/5 text-gray-400 py-3 rounded-xl font-bold">Cancelar</button>
+            <button onclick="saveStock()" class="flex-1 gold-grad text-black py-3 rounded-xl font-black">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Usar estoque -->
+<div id="modal-use" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
+    <div class="glass-strong p-6 rounded-2xl w-full max-w-sm border border-blue-500/20">
+        <h3 class="text-xl font-black text-white mb-1">Usar / Adicionar</h3>
+        <p id="use-item-name" class="text-sm text-yellow-400 mb-4 font-bold"></p>
+        <p class="text-xs text-gray-500 mb-3">Estoque atual: <span id="use-current-qty" class="text-white font-bold"></span></p>
+        <div class="flex gap-2 mb-4">
+            <button onclick="setUseMode('use')" id="btn-use-mode" class="flex-1 py-2 rounded-xl text-sm font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30">Usar (-)</button>
+            <button onclick="setUseMode('add')" id="btn-add-mode" class="flex-1 py-2 rounded-xl text-sm font-bold bg-white/5 text-gray-400">Adicionar (+)</button>
+        </div>
+        <input type="number" id="use-amount" min="1" value="1" class="input-modern w-full rounded-xl p-3 text-white text-center text-2xl font-black mono">
+        <div class="flex gap-3 mt-6">
+            <button onclick="closeModal('modal-use')" class="flex-1 bg-white/5 text-gray-400 py-3 rounded-xl font-bold">Cancelar</button>
+            <button onclick="confirmUseStock()" id="btn-confirm-use" class="flex-1 blue-grad text-white py-3 rounded-xl font-black">Confirmar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Pessoa -->
+<div id="modal-person" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
+    <div class="glass-strong p-6 rounded-2xl w-full max-w-md border border-purple-500/20">
+        <h3 id="modal-person-title" class="text-xl font-black text-white mb-4">Nova Pessoa</h3>
+        <div class="space-y-3">
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">Nome</label>
+                <input id="person-name" class="input-modern w-full rounded-xl p-3 text-white mt-1"></div>
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">WhatsApp</label>
+                <input id="person-phone" class="input-modern w-full rounded-xl p-3 text-white mt-1 mono" placeholder="11999999999"></div>
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">Cor</label>
+                <select id="person-color" class="input-modern w-full rounded-xl p-3 text-white mt-1">
+                    <option value="emerald">Verde</option><option value="blue">Azul</option><option value="purple">Roxo</option>
+                    <option value="rose">Rosa</option><option value="gold">Dourado</option>
+                </select></div>
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">Observações</label>
+                <textarea id="person-notes" rows="2" class="input-modern w-full rounded-xl p-3 text-white mt-1"></textarea></div>
+        </div>
+        <div class="flex gap-3 mt-6">
+            <button onclick="closeModal('modal-person')" class="flex-1 bg-white/5 text-gray-400 py-3 rounded-xl font-bold">Cancelar</button>
+            <button onclick="savePerson()" class="flex-1 purple-grad text-white py-3 rounded-xl font-black">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Dívida -->
+<div id="modal-debt" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
+    <div class="glass-strong p-6 rounded-2xl w-full max-w-md border border-emerald-500/20">
+        <h3 class="text-xl font-black text-white mb-4">Nova Dívida</h3>
+        <div class="space-y-3">
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">Pessoa (opcional)</label>
+                <select id="debt-person" class="input-modern w-full rounded-xl p-3 text-white mt-1"><option value="">— Digitar nome manual —</option></select></div>
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">Nome</label>
+                <input id="debt-name" class="input-modern w-full rounded-xl p-3 text-white mt-1"></div>
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">Valor</label>
+                <input type="number" step="0.01" id="debt-value" class="input-modern w-full rounded-xl p-3 text-emerald-400 font-black mt-1"></div>
+            <div><label class="text-[10px] font-black text-gray-500 uppercase">Descrição</label>
+                <input id="debt-desc" class="input-modern w-full rounded-xl p-3 text-white mt-1" placeholder="Ex: 3 gifts Steam"></div>
+        </div>
+        <div class="flex gap-3 mt-6">
+            <button onclick="closeModal('modal-debt')" class="flex-1 bg-white/5 text-gray-400 py-3 rounded-xl font-bold">Cancelar</button>
+            <button onclick="saveDebt()" class="flex-1 emerald-grad text-white py-3 rounded-xl font-black">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Entrada dívida -->
+<div id="modal-entry" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
+    <div class="glass-strong p-6 rounded-2xl w-full max-w-sm border border-emerald-500/20">
+        <h3 id="modal-entry-title" class="text-xl font-black text-white mb-4">Lançamento</h3>
+        <input type="number" step="0.01" id="entry-value" class="input-modern w-full rounded-xl p-3 text-white font-black text-lg mb-3">
+        <input type="text" id="entry-desc" class="input-modern w-full rounded-xl p-3 text-white mb-4" placeholder="Descrição">
+        <div class="flex gap-3">
+            <button onclick="closeModal('modal-entry')" class="flex-1 bg-white/5 text-gray-400 py-3 rounded-xl font-bold">Cancelar</button>
+            <button onclick="saveEntry()" id="entry-save-btn" class="flex-1 emerald-grad text-white py-3 rounded-xl font-black">Salvar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Confirm -->
+<div id="modal-confirm" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50 backdrop-blur-sm">
+    <div class="glass-strong p-6 rounded-2xl w-full max-w-sm border border-rose-500/20 text-center">
+        <div class="w-14 h-14 rose-grad rounded-xl flex items-center justify-center text-white text-xl mx-auto mb-4"><i class="fas fa-exclamation-triangle"></i></div>
+        <h3 id="confirm-title" class="text-lg font-black text-white mb-2">Confirmar?</h3>
+        <p id="confirm-text" class="text-sm text-gray-400 mb-5"></p>
+        <div class="flex gap-3">
+            <button onclick="closeModal('modal-confirm')" class="flex-1 bg-white/5 text-gray-400 py-3 rounded-xl font-bold">Cancelar</button>
+            <button id="confirm-yes" class="flex-1 rose-grad text-white py-3 rounded-xl font-black">Confirmar</button>
+        </div>
+    </div>
+</div>
+
+<div id="toast-container" class="fixed top-5 right-5 z-[100] space-y-2 w-72 max-w-[90vw] pointer-events-none"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

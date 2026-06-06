@@ -1,0 +1,12 @@
+{
+  "name": "painel-gestao",
+  "version": "1.0.0",
+  "description": "Painel de gestão compartilhado — estoque, pessoas e dívidas",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
